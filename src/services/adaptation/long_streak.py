@@ -6,51 +6,42 @@ from ...domain.models.reader import ReaderProfile
 
 class LongStreakStrategy(AdaptationStrategy):
     def select_rubrics(self, profile: ReaderProfile) -> List[Tuple[RubricType, float]]:
-        weights = []
+        weights = {}
         
         if profile.age <= 8:
-            weights = [
-                (RubricType.INFERENTIAL, 0.35),
-                (RubricType.LITERAL, 0.35),
-                (RubricType.VOCABULARY, 0.2),
-                (RubricType.PREDICTION, 0.1)
-            ]
+            weights[RubricType.INFERENTIAL] = 0.35
+            weights[RubricType.LITERAL] = 0.35
+            weights[RubricType.VOCABULARY] = 0.2
+            weights[RubricType.PREDICTION] = 0.1
         elif profile.age <= 11:
-            weights = [
-                (RubricType.INFERENTIAL, 0.4),
-                (RubricType.VOCABULARY, 0.2),
-                (RubricType.LITERAL, 0.2),
-                (RubricType.PREDICTION, 0.15),
-                (RubricType.THEME_TONE, 0.05)
-            ]
+            weights[RubricType.INFERENTIAL] = 0.4
+            weights[RubricType.VOCABULARY] = 0.2
+            weights[RubricType.LITERAL] = 0.2
+            weights[RubricType.PREDICTION] = 0.15
+            weights[RubricType.THEME_TONE] = 0.05
         else:
-            weights = [
-                (RubricType.INFERENTIAL, 0.3),
-                (RubricType.THEME_TONE, 0.25),
-                (RubricType.VOCABULARY, 0.2),
-                (RubricType.PREDICTION, 0.15),
-                (RubricType.LITERAL, 0.1)
-            ]
+            weights[RubricType.INFERENTIAL] = 0.3
+            weights[RubricType.THEME_TONE] = 0.25
+            weights[RubricType.VOCABULARY] = 0.2
+            weights[RubricType.PREDICTION] = 0.15
+            weights[RubricType.LITERAL] = 0.1
         
-        adjusted_weights = self._adjust_for_mastery(weights, profile)
-        return adjusted_weights
-    
-    def _adjust_for_mastery(self, weights: List[Tuple[RubricType, float]], 
-                           profile: ReaderProfile) -> List[Tuple[RubricType, float]]:
-        if not profile.strengths:
-            return weights
+        if profile.weaknesses:
+            for rubric_name, score in profile.weaknesses.items():
+                if score < 0.6:
+                    try:
+                        rubric = RubricType[rubric_name.upper()]
+                        weights[rubric] = weights.get(rubric, 0) + 0.15
+                    except KeyError:
+                        pass
         
-        adjusted = []
-        for rubric_type, weight in weights:
-            rubric_name = rubric_type.value
-            if rubric_name in profile.strengths and profile.strengths[rubric_name] > 0.8:
-                weight -= 0.05
-            elif rubric_name in profile.weaknesses and profile.weaknesses[rubric_name] < 0.7:
-                weight += 0.1
-            adjusted.append((rubric_type, max(0.05, weight)))
+        weights[RubricType.INFERENTIAL] = weights.get(RubricType.INFERENTIAL, 0) + 0.1
+        weights[RubricType.LITERAL] = max(0, weights.get(RubricType.LITERAL, 0) - 0.1)
         
-        total = sum(w for _, w in adjusted)
-        return [(r, w/total) for r, w in adjusted]
+        total = sum(weights.values())
+        if total > 0:
+            return [(rubric, weight / total) for rubric, weight in weights.items()]
+        return [(RubricType.INFERENTIAL, 1.0)]
     
     def calculate_difficulty(self, profile: ReaderProfile) -> float:
         base_difficulty = 0.6

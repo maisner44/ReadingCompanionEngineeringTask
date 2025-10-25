@@ -6,48 +6,38 @@ from ...domain.models.reader import ReaderProfile
 
 class MidStreakStrategy(AdaptationStrategy):
     def select_rubrics(self, profile: ReaderProfile) -> List[Tuple[RubricType, float]]:
-        weights = []
+        weights = {}
         
         if profile.age <= 8:
-            weights = [
-                (RubricType.LITERAL, 0.5),
-                (RubricType.VOCABULARY, 0.25),
-                (RubricType.INFERENTIAL, 0.2),
-                (RubricType.PREDICTION, 0.05)
-            ]
+            weights[RubricType.LITERAL] = 0.5
+            weights[RubricType.VOCABULARY] = 0.25
+            weights[RubricType.INFERENTIAL] = 0.2
+            weights[RubricType.PREDICTION] = 0.05
         elif profile.age <= 11:
-            weights = [
-                (RubricType.LITERAL, 0.35),
-                (RubricType.INFERENTIAL, 0.3),
-                (RubricType.VOCABULARY, 0.2),
-                (RubricType.PREDICTION, 0.15)
-            ]
+            weights[RubricType.LITERAL] = 0.35
+            weights[RubricType.INFERENTIAL] = 0.3
+            weights[RubricType.VOCABULARY] = 0.2
+            weights[RubricType.PREDICTION] = 0.15
         else:
-            weights = [
-                (RubricType.INFERENTIAL, 0.35),
-                (RubricType.LITERAL, 0.25),
-                (RubricType.VOCABULARY, 0.2),
-                (RubricType.PREDICTION, 0.15),
-                (RubricType.THEME_TONE, 0.05)
-            ]
+            weights[RubricType.INFERENTIAL] = 0.35
+            weights[RubricType.LITERAL] = 0.25
+            weights[RubricType.VOCABULARY] = 0.2
+            weights[RubricType.PREDICTION] = 0.15
+            weights[RubricType.THEME_TONE] = 0.05
         
-        adjusted_weights = self._adjust_for_weaknesses(weights, profile)
-        return adjusted_weights
-    
-    def _adjust_for_weaknesses(self, weights: List[Tuple[RubricType, float]], 
-                               profile: ReaderProfile) -> List[Tuple[RubricType, float]]:
-        if not profile.weaknesses:
-            return weights
+        if profile.weaknesses:
+            for rubric_name, score in profile.weaknesses.items():
+                if score < 0.6:
+                    try:
+                        rubric = RubricType[rubric_name.upper()]
+                        weights[rubric] = weights.get(rubric, 0) + 0.15
+                    except KeyError:
+                        pass
         
-        adjusted = []
-        for rubric_type, weight in weights:
-            rubric_name = rubric_type.value
-            if rubric_name in profile.weaknesses and profile.weaknesses[rubric_name] < 0.6:
-                weight += 0.1
-            adjusted.append((rubric_type, weight))
-        
-        total = sum(w for _, w in adjusted)
-        return [(r, w/total) for r, w in adjusted]
+        total = sum(weights.values())
+        if total > 0:
+            return [(rubric, weight / total) for rubric, weight in weights.items()]
+        return [(RubricType.LITERAL, 1.0)]
     
     def calculate_difficulty(self, profile: ReaderProfile) -> float:
         base_difficulty = 0.45

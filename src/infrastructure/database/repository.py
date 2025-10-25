@@ -1,5 +1,6 @@
 import sqlite3
 import json
+import os
 from datetime import datetime
 from typing import Optional
 from ...domain.models.reader import ReaderProfile
@@ -15,70 +16,76 @@ class DatabaseRepository:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS readers (
-                reader_id TEXT PRIMARY KEY,
-                name TEXT,
-                age INTEGER,
-                grade_level INTEGER,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS reading_sessions (
-                session_id TEXT PRIMARY KEY,
-                reader_id TEXT,
-                book_isbn TEXT,
-                book_title TEXT,
-                page_start INTEGER,
-                page_end INTEGER,
-                session_date DATE,
-                context_confidence REAL,
-                FOREIGN KEY (reader_id) REFERENCES readers(reader_id)
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS questions (
-                question_id TEXT PRIMARY KEY,
-                session_id TEXT,
-                rubric_type TEXT,
-                difficulty REAL,
-                question_text TEXT,
-                FOREIGN KEY (session_id) REFERENCES reading_sessions(session_id)
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS answers (
-                answer_id TEXT PRIMARY KEY,
-                question_id TEXT,
-                answer_text TEXT,
-                score REAL,
-                effort_score REAL,
-                evaluation_json TEXT,
-                FOREIGN KEY (question_id) REFERENCES questions(question_id)
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS reader_progress (
-                reader_id TEXT,
-                rubric_type TEXT,
-                average_score REAL,
-                session_count INTEGER,
-                last_updated TIMESTAMP,
-                PRIMARY KEY (reader_id, rubric_type),
-                FOREIGN KEY (reader_id) REFERENCES readers(reader_id)
-            )
-        """)
-        
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS streak_tracking (
-                reader_id TEXT PRIMARY KEY,
-                current_streak INTEGER,
-                longest_streak INTEGER,
+        schema_path = os.path.join(os.path.dirname(__file__), 'schema.sql')
+        if os.path.exists(schema_path):
+            with open(schema_path, 'r') as f:
+                schema_sql = f.read()
+                cursor.executescript(schema_sql)
+        else:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS readers (
+                    reader_id TEXT PRIMARY KEY,
+                    name TEXT,
+                    age INTEGER,
+                    grade_level INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS reading_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    reader_id TEXT,
+                    book_isbn TEXT,
+                    book_title TEXT,
+                    page_start INTEGER,
+                    page_end INTEGER,
+                    session_date DATE,
+                    context_confidence REAL,
+                    FOREIGN KEY (reader_id) REFERENCES readers(reader_id)
+                )
+            """)
+            
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS questions (
+                    question_id TEXT PRIMARY KEY,
+                    session_id TEXT,
+                    rubric_type TEXT,
+                    difficulty REAL,
+                    question_text TEXT,
+                    FOREIGN KEY (session_id) REFERENCES reading_sessions(session_id)
+                )
+            """)
+            
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS answers (
+                    answer_id TEXT PRIMARY KEY,
+                    question_id TEXT,
+                    answer_text TEXT,
+                    score REAL,
+                    effort_score REAL,
+                    evaluation_json TEXT,
+                    FOREIGN KEY (question_id) REFERENCES questions(question_id)
+                )
+            """)
+            
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS reader_progress (
+                    reader_id TEXT,
+                    rubric_type TEXT,
+                    average_score REAL,
+                    session_count INTEGER,
+                    last_updated TIMESTAMP,
+                    PRIMARY KEY (reader_id, rubric_type),
+                    FOREIGN KEY (reader_id) REFERENCES readers(reader_id)
+                )
+            """)
+            
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS streak_tracking (
+                    reader_id TEXT PRIMARY KEY,
+                    current_streak INTEGER,
+                    longest_streak INTEGER,
                 last_session_date DATE,
                 total_sessions INTEGER,
                 strengths_json TEXT,
